@@ -163,9 +163,10 @@ class Window(QWidget):
         self.refresh()
 
     def refresh(self, index=None, rescan=False):
-        self.photoshop, plugin = detect_installation(rescan)
-        self.scan.setVisible(self.mode.currentIndex() == 0)
         paired = self.mode.currentIndex() == 1
+        self.scan.setVisible(not paired)
+        if not paired:
+            self.photoshop, plugin = detect_installation(rescan)
         self.choose.setText("选择背景文件夹" if paired else "选择 Photoshop")
         if paired:
             detail = str(self.paired or "选择存有同名去星 TIFF 的文件夹")
@@ -176,6 +177,8 @@ class Window(QWidget):
             detail = self.photoshop.stem + ("  ·  已找到 StarXTerminator" if plugin else "  ·  请确认已安装 StarXTerminator")
             if plugin:
                 tooltip += "\n" + str(plugin)
+            else:
+                tooltip += "\n已有去星 TIFF 时，可切换到「使用已有去星背景」。"
         self.engine.setText(self.fontMetrics().elidedText(detail, Qt.ElideRight, 460))
         self.engine.setToolTip(tooltip)
 
