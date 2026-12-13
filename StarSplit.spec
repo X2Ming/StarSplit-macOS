@@ -16,7 +16,7 @@ app = BUNDLE(
     info_plist={
         "NSAppleEventsUsageDescription": "批量去星需要调用 Photoshop 中的 StarXTerminator 处理照片副本。",
         "CFBundleShortVersionString": "1.0.0",
-        "CFBundleVersion": "1",
+        "CFBundleVersion": "3",
         "NSHighResolutionCapable": True,
     },
 )

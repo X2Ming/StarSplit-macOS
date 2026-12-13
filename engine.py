@@ -55,27 +55,27 @@ class PhotoshopError(RuntimeError):
 
 
 def run_photoshop(executable, work, status):
-    script = work / "starless.jsx"
-    shutil.copyfile(Path(__file__).with_name("starless.jsx"), script)
+    template = Path(__file__).with_name("starless.jsx").read_text(encoding="utf-8")
+    # 文件 URI 会转义引号、空格和非 ASCII 字符，可安全放入 JSX 字符串。
+    script = template.replace("__WORK_URI__", work.resolve().as_uri())
     status("等待 Photoshop · 首次使用请允许自动化")
-    # 通过参数传入路径。Photoshop 的 JSX 使用自身目录查找临时 TIFF。
     bridge = Path(__file__).with_name("photoshop.applescript")
     try:
         subprocess.run(["/usr/bin/open", "-g", str(executable)], check=True, timeout=60)
         status("StarXTerminator 去星")
         task = subprocess.run(
-            ["/usr/bin/osascript", str(bridge), str(executable), str(script.resolve())],
+            ["/usr/bin/osascript", str(bridge), str(executable), script],
             capture_output=True, text=True, timeout=3660)
     except (OSError, subprocess.SubprocessError) as exc:
         raise PhotoshopError("无法启动或连接 Photoshop：" + str(exc)) from exc
     if task.returncode:
         if "-1743" in task.stderr:
             raise PhotoshopError("请在系统设置 → 隐私与安全性 → 自动化中允许星野分离控制 Photoshop")
-        raise PhotoshopError(task.stderr.strip() or "Photoshop 执行脚本失败")
-    report = work / "status.txt"
-    if not report.exists():
-        raise PhotoshopError("Photoshop 未返回结果，请检查插件")
-    message = report.read_text(encoding="utf-8-sig").strip()
+        detail = task.stderr.split("execution error:")[-1].strip()
+        raise PhotoshopError("Photoshop 脚本调用失败 · " + detail)
+    message = task.stdout.strip()
+    if not message:
+        raise PhotoshopError("Photoshop 未返回脚本执行结果")
     if message != "ok":
         raise PhotoshopError(message)
 
