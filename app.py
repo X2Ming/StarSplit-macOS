@@ -21,10 +21,13 @@ def photoshop_candidates():
 
 
 def detect_plugin(folder):
-    if folder.is_dir():
-        for item in folder.rglob("*"):
-            if "starxterminator" in item.name.casefold() and item.suffix.lower() in (".plugin", ".filter"):
-                return item
+    # RC-Astro 的安装器会在 Adobe 共享目录中创建目录符号链接。
+    for root in (folder / "RC-Astro", folder):
+        if not root.is_dir():
+            continue
+        for item in root.rglob("*"):
+            if "starxterminator" in item.name.casefold() and item.suffix.lower() in (".plugin", ".filter") and item.exists():
+                return item.resolve()
     return None
 
 
@@ -41,6 +44,7 @@ def is_photoshop(bundle):
 def detect_installation(rescan=False):
     common = Path("Library/Application Support/Adobe/Plug-Ins/CC")
     shared = detect_plugin(Path("/") / common) or detect_plugin(Path.home() / common)
+    standalone = None if shared else detect_plugin(Path("/Applications/RC-Astro"))
     saved = QSettings().value("photoshop", "")
     options = []
     for app in dict.fromkeys(photoshop_candidates()):
@@ -48,14 +52,14 @@ def detect_installation(rescan=False):
             continue
         plugin = shared or detect_plugin(app.parent / "Plug-ins") or detect_plugin(app / "Contents/PlugIns")
         if not rescan and saved and app == Path(saved):
-            return app, plugin
+            return app, plugin or standalone
         score = (bool(plugin), "beta" not in app.name.lower(), app.name)
         options.append((score, app, plugin))
     if not options:
         return None, shared
     _, app, plugin = max(options, key=lambda option: option[0])
     QSettings().setValue("photoshop", str(app))
-    return app, plugin
+    return app, plugin or standalone
 
 
 class Worker(QThread):
@@ -174,7 +178,7 @@ class Window(QWidget):
             detail = str(self.photoshop or "请选择已安装 StarXTerminator 的 Photoshop.app")
         tooltip = detail
         if not paired and self.photoshop:
-            detail = self.photoshop.stem + ("  ·  已找到 StarXTerminator" if plugin else "  ·  请确认已安装 StarXTerminator")
+            detail = self.photoshop.stem + ("  ·  已找到 StarXTerminator 文件" if plugin else "  ·  请确认已安装 StarXTerminator")
             if plugin:
                 tooltip += "\n" + str(plugin)
             else:
